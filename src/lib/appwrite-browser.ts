@@ -27,12 +27,12 @@ export function browserClient() {
       return {data:{subscription:{unsubscribe:()=>{active=false;window.clearInterval(timer);}}}};
     },
     async signInWithPassword({email,password}:{email:string;password:string}) {
-      try { await account.createEmailPasswordSession({email,password}); return {error:null}; } catch(error) { return {error}; }
+      try { await account.createEmailPasswordSession(email,password); return {error:null}; } catch(error) { return {error}; }
     },
     async signUp({email,password,options}:{email:string;password:string;options?:{data?:{name?:string}}}) {
-      try { await account.create({userId:ID.unique(),email,password,name:options?.data?.name||email.split("@")[0]}); await account.createEmailPasswordSession({email,password}); return {error:null}; }
+      try { await account.create(ID.unique(),email,password,options?.data?.name||email.split("@")[0]); await account.createEmailPasswordSession({email,password}); return {error:null}; }
       catch(error) { return {error}; }
     },
-    async signOut() { try { await account.deleteSession({sessionId:"current"}); } finally { window.location.assign("/"); } },
+    async signOut() { try { await account.deleteSession("current"); } finally { window.location.assign("/"); } },
   }};
 }
