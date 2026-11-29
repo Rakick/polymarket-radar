@@ -124,7 +124,8 @@ async function ingestTrades(market,settings,counts){
     if(await rowExists("trades",tradeId))continue;
     const usd=Math.round(price*size*100)/100,tradedAt=new Date(timestamp*1000).toISOString();
     let walletRow=null;try{walletRow=await db.getRow({databaseId,tableId:"wallets",rowId:hash(wallet)});}catch{}
-    const firstSeen=walletRow?.first_seen_at&&Date.parse(walletRow.first_seen_at)<Date.parse(tradedAt)?walletRow.first_seen_at:tradedAt;
+    const walletData=walletRow?.data??walletRow;
+    const firstSeen=walletData?.first_seen_at&&Date.parse(walletData.first_seen_at)<Date.parse(tradedAt)?walletData.first_seen_at:tradedAt;
     await upsert("wallets",hash(wallet),{address:wallet,pseudonym:trade.pseudonym||trade.name||null,first_seen_at:firstSeen,first_platform_activity_at:firstSeen,updated_at:now()});
     await db.createRow({databaseId,tableId:"trades",rowId:tradeId,data:{
       trade_id:tradeId,transaction_hash:tx,wallet,pseudonym:trade.pseudonym||trade.name||null,market_id:String(market.id),
