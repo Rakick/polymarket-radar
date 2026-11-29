@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasAuthenticatedUser } from "@/lib/api-auth";
-import { DATABASE_ID, Query, tablesDB } from "@/lib/appwrite-server";
+import { DATABASE_ID, Query, tablesDB, unwrapRow } from "@/lib/appwrite-server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -26,12 +26,14 @@ export async function GET(request: NextRequest) {
       rows("scans", [Query.greaterThanEqual("started_at", since24h), Query.limit(1)], apiKey),
     ]);
     const average = (values: number[]) => values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : 0;
-    const scans = recentScans.rows.slice(0, 12).map((scan: any) => {
-      let errors = [];
+    const scans = recentScans.rows.slice(0, 12).map((raw: any) => {
+      const scan: any = unwrapRow(raw);
+      let errors: any[] = [];
       try { errors = JSON.parse(scan.errors_json || "[]"); } catch {}
       return { ...scan, id: raw.$id, errors, errorCount: errors.length };
     });
-    const lastScan = scans[0] ?? null, scoreRows = scored.rows.map((row: any) => row.data ?? row);
+    const lastScan = scans[0] ?? null;
+    const scoreRows = scored.rows.map(unwrapRow);
     return NextResponse.json({
       generatedAt: new Date().toISOString(),
       stats: {
