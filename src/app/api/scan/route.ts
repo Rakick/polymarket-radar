@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   return NextResponse.json(
-    { error: "Scanner historique désactivé. Le scan BUY unifié est exécuté par Supabase Edge Functions." },
+    { error: "Le scanner Appwrite est exécuté par la Function planifiée polymarket-radar-scanner." },
     { status: 410 },
   );
 }
