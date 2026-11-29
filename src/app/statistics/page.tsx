@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { browserClient } from "@/lib/supabase";
+import { browserClient } from "@/lib/appwrite-browser";
 import StatisticsDashboard from "@/components/StatisticsDashboard";
 import LoginPage from "@/components/LoginPage";
 
