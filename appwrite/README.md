@@ -26,7 +26,7 @@ The first successful ingestion run populated:
 - 20 active markets
 - 86 public trades
 - 63 wallets
-- 4 successful scan records
+- 5 successful scan records
 - 0 alerts and 0 queued candidates
 
 The zero alert count is expected with the current thresholds: none of the ingested BUY fills met both `min_usd >= 500` and `price <= 0.20`. The scanner does not fabricate alerts or lower thresholds automatically.
