@@ -1,5 +1,5 @@
-// Local scanning is now owned by the Appwrite Function.
-// Trigger a manual execution from Appwrite Console until the Site has a
-// server-only API key and a protected operator endpoint is enabled.
-console.error("Le scanner se trouve dans Appwrite Functions → Polymarket Radar Scanner.");
+// The production scanner is hosted as an Appwrite Function.
+// Run it from Appwrite Console → Functions → Polymarket Radar Scanner.
+// The Function is configured for a bounded 60-minute interval after validation.
+console.error("Le scanner de production est hébergé dans Appwrite Functions.");
 process.exit(1);
