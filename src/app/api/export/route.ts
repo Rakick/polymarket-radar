@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request:NextRequest) {
   if (!(await hasAuthenticatedUser(request))) return NextResponse.json({error:"unauthorized"},{status:401});
   try {
-    const {rows}=await tablesDB().listRows({databaseId:DATABASE_ID,tableId:"alerts",queries:[Query.greaterThanEqual("score",50),Query.orderDesc("score"),Query.limit(5000)]});
+    const {rows}=await tablesDB(request.headers.get("x-appwrite-key") || undefined).listRows({databaseId:DATABASE_ID,tableId:"alerts",queries:[Query.greaterThanEqual("score",50),Query.orderDesc("score"),Query.limit(5000)]});
     const data=rows.map((r:any)=>({...r,factors:JSON.parse(r.factors_json||"[]"),missing_data:JSON.parse(r.missing_data_json||"[]"),trade_ids:JSON.parse(r.trade_ids_json||"[]"),conditions:JSON.parse(r.conditions_json||"[]")}));
     if(request.nextUrl.searchParams.get("format")==="json") return NextResponse.json(data);
     const head=Object.keys(data[0]??{score:""}).join(",");
