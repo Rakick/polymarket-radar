@@ -3,15 +3,17 @@ import { createHash } from "node:crypto";
 
 const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID || process.env.APPWRITE_PROJECT_ID;
-const functionJwt = process.env.APPWRITE_FUNCTION_JWT;\nconst apiKey = process.env.APPWRITE_FUNCTION_API_KEY || process.env.APPWRITE_API_KEY;
+const functionJwt = process.env.APPWRITE_FUNCTION_JWT;
+const apiKey = process.env.APPWRITE_FUNCTION_API_KEY || process.env.APPWRITE_API_KEY;
 const databaseId = process.env.APPWRITE_DATABASE_ID || "polymarket_radar";
 const categoriesDefault = ["politics", "geopolitics", "tech", "economy"];
 const maxMarkets = Number(process.env.SCAN_MARKET_LIMIT || 12);
 const maxTradesPerMarket = Number(process.env.SCAN_TRADES_PER_MARKET || 25);
 const windowMs = Number(process.env.SCAN_WINDOW_HOURS || 6) * 60 * 60 * 1000;
 
-if (!projectId || !apiKey) throw new Error("Missing Appwrite function API credentials.");
-const client = new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
+if (!projectId || (!functionJwt && !apiKey)) throw new Error("Missing Appwrite function credentials.");
+const client = new Client().setEndpoint(endpoint).setProject(projectId);
+if (functionJwt) client.setJWT(functionJwt); else client.setKey(apiKey);
 const db = new TablesDB(client);
 const now = () => new Date().toISOString();
 const hash = (value) => createHash("sha256").update(String(value)).digest("hex").slice(0, 32);
@@ -78,7 +80,8 @@ async function ingestMarket(market) {
 async function ingestTrades(market, settings, counts) {
   const url = "https://data-api.polymarket.com/v2/trades?condition=" + encodeURIComponent(String(market.conditionId)) + "&limit=100&taker_only=true";
   const payload = await fetchJson(url);
-  const rows = Array.isArray(payload.data) ? payload.data : [];
+  const rows = Array.isArray(payload) ? payload : Array.isArray(payload.data) ? payload.data : [];
+  counts.tradesFetched += rows.length;
   const cutoff = Date.now() - windowMs;
   for (const trade of rows.slice(0, maxTradesPerMarket)) {
     const timestamp = Number(trade.timestamp);
@@ -104,7 +107,6 @@ async function ingestTrades(market, settings, counts) {
       price, size, usd_amount: usd, traded_at: tradedAt, created_at: now(),
     }});
     counts.tradesNew++;
-    counts.tradesFetched++;
     if (side === "BUY" && usd >= Number(settings.min_usd ?? 500) && price <= Number(settings.max_price ?? 0.2)) {
       const dedupe = hash([wallet, condition, trade.outcome || "", Math.floor(timestamp / 1800)].join("|"));
       if (!(await rowExists("informed_buy_candidate_queue", dedupe))) {
@@ -115,7 +117,6 @@ async function ingestTrades(market, settings, counts) {
       }
     }
   }
-  counts.tradesFetched += Math.max(0, rows.length - counts.tradesFetched);
 }
 
 export default async ({ req, res, log, error }) => {
