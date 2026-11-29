@@ -72,7 +72,8 @@ Never expose `APPWRITE_API_KEY`, `CRON_SECRET`, or Telegram secrets via a `NEXT_
 - The 56 KB Supabase Edge Function has not yet been ported to an Appwrite Function / Node runtime. It must use TablesDB row operations, bounded batches, idempotent upserts, and checkpoints.
 - No market/trade rows have been ingested yet. The historical Supabase contents are not being copied; the public Polymarket Gamma/Data APIs will be used to rebuild fresh data.
 - The Telegram API routes still need to be adapted to Appwrite Auth and TablesDB.
-- The Appwrite Site, scanner Function, schedules, environment secrets, build, and end-to-end checks remain to be deployed.
+- The Appwrite Site, scanner Function, environment secrets, build, and end-to-end checks remain to be deployed.
+- Important scheduling constraint: Appwrite reports Education interval minimum = 60 minutes and cron scheduling disabled. The former 30-second Supabase cadence cannot be reproduced natively. The proposed workaround is a GitHub Actions scheduled workflow (5-minute cadence) that invokes an on-demand Appwrite scanner Function; this must be validated before enabling production ingestion.
 - Confirm the Education organization is fully activated in the Appwrite Console before production deployment. Its account API currently reports organization status `draft`, despite returning the GitHub Student Pack plan metadata.
 
 ## Rebuild policy
