@@ -18,7 +18,7 @@ export async function POST(request:NextRequest){
   if(!Number.isSafeInteger(chatId)||!text.startsWith("/start ")) return NextResponse.json({ok:true});
   const code=text.slice(7).trim();
   if(!/^[A-Za-z0-9_-]{24,80}$/.test(code)) return NextResponse.json({ok:true});
-  const db=tablesDB(), codeHash=digest(code);
+  const db=tablesDB(request.headers.get("x-appwrite-key") || undefined), codeHash=digest(code);
   let link:any;
   try{link=await db.getRow({databaseId:DATABASE_ID,tableId:"telegram_link_codes",rowId:codeHash});}catch{}
   if(!link||link.consumed_at||Date.parse(link.expires_at)<=Date.now()){
