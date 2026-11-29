@@ -29,9 +29,9 @@ export async function GET(request: NextRequest) {
     const scans = recentScans.rows.slice(0, 12).map((scan: any) => {
       let errors = [];
       try { errors = JSON.parse(scan.errors_json || "[]"); } catch {}
-      return { ...scan, id: scan.$id, errors, errorCount: errors.length };
+      return { ...scan, id: raw.$id, errors, errorCount: errors.length };
     });
-    const lastScan = scans[0] ?? null, scoreRows = scored.rows;
+    const lastScan = scans[0] ?? null, scoreRows = scored.rows.map((row: any) => row.data ?? row);
     return NextResponse.json({
       generatedAt: new Date().toISOString(),
       stats: {
