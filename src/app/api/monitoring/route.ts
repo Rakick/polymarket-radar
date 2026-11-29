@@ -20,7 +20,7 @@ export async function GET(request:NextRequest) {
       rows("scans",[Query.greaterThanEqual("started_at",since24h)]),
     ]);
     const average=(values:number[])=>values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):0;
-    const scans=recentScans.rows.slice(0,12).map((scan:any)=>{let errors=[];try{errors=JSON.parse(scan.errors_json||"[]")}catch{}return {...scan,errors,errorCount:errors.length};});
+    const scans=recentScans.rows.slice(0,12).map((scan:any)=>{let errors=[];try{errors=JSON.parse(scan.errors_json||"[]")}catch{}return {...scan,id:scan.$id,errors,errorCount:errors.length};});
     const lastScan=scans[0]??null, scoreRows=scored.rows;
     return NextResponse.json({generatedAt:new Date().toISOString(),stats:{
       markets:markets.total,trades:trades.total,wallets:wallets.total,alerts:alerts.total,pendingAlerts:pending.total,
