@@ -8,13 +8,17 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);\n  const [creating, setCreating] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setLoading(true);
-    const result = creating\n      ? await browserClient().auth.signUp({ email, password })\n      : await browserClient().auth.signInWithPassword({ email, password });\n    const error = result.error;
+    const result = creating
+      ? await browserClient().auth.signUp({ email, password })
+      : await browserClient().auth.signInWithPassword({ email, password });
+    const error = result.error;
     if (error) {
       setError(creating ? "Création du compte impossible. Vérifiez les informations saisies ou contactez l’administrateur." : "Connexion impossible. Vérifiez votre adresse e-mail et votre mot de passe.");
       setLoading(false);
@@ -39,7 +43,8 @@ export default function LoginPage() {
           <input id="login-password" className="input login-input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Votre mot de passe"/>
           {error && <div className="login-error" role="alert">{error}</div>}
           <button className="btn login-submit" type="submit" disabled={loading}>{loading ? "Patientez…" : creating ? "Créer mon compte" : "Se connecter"} <span>→</span></button>
-          <button className="login-mode-toggle" type="button" onClick={() => { setCreating(v => !v); setError(""); }}>{creating ? "Déjà un compte ? Se connecter" : "Première visite ? Créer un compte"}</button>\n          <small className="login-security">Connexion sécurisée par Appwrite Auth.</small>
+          <button className="login-mode-toggle" type="button" onClick={() => { setCreating(v => !v); setError(""); }}>{creating ? "Déjà un compte ? Se connecter" : "Première visite ? Créer un compte"}</button>
+          <small className="login-security">Connexion sécurisée par Appwrite Auth.</small>
         </form>
       </section>
     </main>
