@@ -22,14 +22,14 @@ export async function authenticatedUser(jwt: string) {
 }
 
 export { Query };
-export const DATABASE_ID = process.env.APPWRITE_DATABASE_ID || "polymarket_radar";
+export const DATABASE_ID = process.env.APPWRITE_DATABASE_ID || "polymarket_radar";\nexport const unwrapRow = (row: any) => row?.data ? { ...row.data, $id: row.$id, $createdAt: row.$createdAt, $updatedAt: row.$updatedAt } : row;
 
 export async function listAllRows(tableId: string, queries: string[] = [], pageSize = 100, apiKey?: string) {
   const db = tablesDB(apiKey), rows: any[] = [];
   let offset = 0;
   while (true) {
     const page = await db.listRows({ databaseId: DATABASE_ID, tableId, queries: [...queries, Query.limit(pageSize), Query.offset(offset)] });
-    rows.push(...page.rows);
+    rows.push(...page.rows.map(unwrapRow));
     if (page.rows.length < pageSize || rows.length >= page.total) break;
     offset += pageSize;
   }
