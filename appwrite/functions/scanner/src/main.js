@@ -39,7 +39,7 @@ async function fetchJson(url,tries=3){
   throw last||new Error("Polymarket request failed");
 }
 async function getSettings(){
-  try{const row=await db.getRow({databaseId,tableId:"app_settings",rowId:"singleton"});return JSON.parse(row.data_json||"{}");}
+  try{const row=await db.getRow({databaseId,tableId:"app_settings",rowId:"singleton"});const data=row.data??row;return JSON.parse(data.data_json||"{}");}
   catch{return{};}
 }
 async function upsert(tableId,rowId,data){
@@ -88,7 +88,7 @@ async function upsertCandidate(trade,tradeId,marketId){
   if(previous?.status==="done"&&oldIds.includes(tradeId))return;
   const ids=[...new Set([...oldIds,tradeId])];
   const trades=[];
-  for(const id of ids){try{trades.push(await db.getRow({databaseId,tableId:"trades",rowId:id}));}catch{}}
+  for(const id of ids){try{const raw=await db.getRow({databaseId,tableId:"trades",rowId:id});trades.push(raw.data??raw);}catch{}}
   if(trades.length!==ids.length)throw new Error("Candidate source trades incomplete: "+trades.length+"/"+ids.length);
   const total=trades.reduce((sum,t)=>sum+Number(t.usd_amount),0);
   const weighted=total>0?trades.reduce((sum,t)=>sum+Number(t.price)*Number(t.usd_amount),0)/total:null;
@@ -99,7 +99,7 @@ async function upsertCandidate(trade,tradeId,marketId){
     total_usd:Math.round(total*100)/100,price_min:Math.min(...trades.map(t=>Number(t.price))),
     price_avg:weighted,first_trade_at:ordered[0].traded_at,last_trade_at:ordered[ordered.length-1].traded_at
   };
-  const data={dedupe_key:dedupe,candidate_json:JSON.stringify(candidate),status:"pending",attempts:Number(previous?.attempts)||0,next_attempt_at:now(),last_error:null,created_at:previous?.created_at||now(),updated_at:now()};
+  const data={dedupe_key:dedupe,candidate_json:JSON.stringify(candidate),status:"pending",attempts:Number(previousData?.attempts)||0,next_attempt_at:now(),last_error:null,created_at:previousData?.created_at||now(),updated_at:now()};
   await upsert("informed_buy_candidate_queue",rowId,data);
 }
 async function ingestTrades(market,settings,counts){
@@ -248,10 +248,10 @@ async function processQueue(limit=1){
       const candidate=JSON.parse(row.candidate_json||"{}");
       if(!candidate.wallet||!candidate.condition_id||!candidate.first_trade_at)throw new Error("Incomplete candidate");
       if(Number(candidate.total_usd)<MIN_ALERT_USD){
-        await db.updateRow({databaseId,tableId:"informed_buy_candidate_queue",rowId:row.$id,data:{status:"done",updated_at:now(),last_error:null}});completed++;continue;
+        await db.updateRow({databaseId,tableId:"informed_buy_candidate_queue",rowId:rowId,data:{status:"done",updated_at:now(),last_error:null}});completed++;continue;
       }
       const localTrades=[];
-      for(const id of candidate.trade_ids||[]){try{localTrades.push(await db.getRow({databaseId,tableId:"trades",rowId:id}));}catch{}}
+      for(const id of candidate.trade_ids||[]){try{const rawTrade=await db.getRow({databaseId,tableId:"trades",rowId:id});localTrades.push(rawTrade.data??rawTrade);}catch{}}
       if(localTrades.length!==(candidate.trade_ids||[]).length)throw new Error("Candidate source trades incomplete");
       const result=await scoreCandidate(candidate,localTrades,cache);
       if(result.coverage===0){
