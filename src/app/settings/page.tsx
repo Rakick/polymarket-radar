@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { browserClient } from "@/lib/supabase";
+import { browserClient } from "@/lib/appwrite-browser";
 import SettingsPanel from "@/components/SettingsPanel";
 import LoginPage from "@/components/LoginPage";
 export default function SettingsPage() {

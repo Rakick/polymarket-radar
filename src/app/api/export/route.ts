@@ -1,16 +1,15 @@
-import {NextRequest,NextResponse} from "next/server";
-import {adminClient} from "@/lib/supabase";
-import {hasAuthenticatedUser} from "@/lib/api-auth";
-
+import { NextRequest, NextResponse } from "next/server";
+import { hasAuthenticatedUser } from "@/lib/api-auth";
+import { DATABASE_ID, Query, tablesDB } from "@/lib/appwrite-server";
 export const dynamic = "force-dynamic";
-
-export async function GET(r:NextRequest){
-  if(!await hasAuthenticatedUser(r)) return NextResponse.json({error:"unauthorized"},{status:401});
-  const{data,error}=await adminClient().from("alerts").select("*").gte("score", 50).limit(10000);
-  if(error) return NextResponse.json({error:error.message},{status:500});
-  if(r.nextUrl.searchParams.get("format")==="json") return NextResponse.json(data??[]);
-  const rows=data??[];
-  const head=Object.keys(rows[0]??{score:""}).join(",");
-  const csv=[head,...rows.map(x=>Object.values(x).map(v=>`"${String(v??"").replaceAll('"','""')}"`).join(","))].join("\n");
-  return new NextResponse(csv,{headers:{"content-type":"text/csv; charset=utf-8","content-disposition":"attachment; filename=alerts.csv"}});
+export async function GET(request:NextRequest) {
+  if (!(await hasAuthenticatedUser(request))) return NextResponse.json({error:"unauthorized"},{status:401});
+  try {
+    const {rows}=await tablesDB(request.headers.get("x-appwrite-key") || undefined).listRows({databaseId:DATABASE_ID,tableId:"alerts",queries:[Query.greaterThanEqual("score",50),Query.orderDesc("score"),Query.limit(5000)]});
+    const data=rows.map((raw:any)=>{const r=raw.data??raw;return {...r,id:raw.$id,factors:JSON.parse(r.factors_json||"[]"),missing_data:JSON.parse(r.missing_data_json||"[]"),trade_ids:JSON.parse(r.trade_ids_json||"[]"),conditions:JSON.parse(r.conditions_json||"[]")};});
+    if(request.nextUrl.searchParams.get("format")==="json") return NextResponse.json(data);
+    const head=Object.keys(data[0]??{score:""}).join(",");
+    const csv=[head,...data.map((row:any)=>Object.values(row).map(value=>'"'+String(value??"").replaceAll('"','""')+'"').join(","))].join("\n");
+    return new NextResponse(csv,{headers:{"content-type":"text/csv; charset=utf-8","content-disposition":"attachment; filename=alerts.csv"}});
+  } catch(error) { return NextResponse.json({error:error instanceof Error?error.message:"Export impossible."},{status:500}); }
 }

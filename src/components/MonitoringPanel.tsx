@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { browserClient } from "@/lib/supabase";
+import { browserClient } from "@/lib/appwrite-browser";
 
 type Scan = {
   id: string; started_at: string; finished_at: string | null; status: string | null;
@@ -88,7 +88,7 @@ export default function MonitoringPanel() {
         <div className="monitor-status-meta"><span><b>{number(stats?.scans24h ?? 0)}</b><small>scans sur 24 h</small></span><span><b>{number(data?.lastScan?.markets_scanned ?? 0)}</b><small>marchés au dernier scan</small></span><span><b>{number(data?.lastScan?.trades_new ?? 0)}</b><small>nouvelles transactions</small></span></div>
       </div>
 
-      <div className="monitor-subheading"><div><h3>Inventaire des données utiles</h3><p>Référentiels, transactions sources et alertes conservées dans Supabase.</p></div></div>
+      <div className="monitor-subheading"><div><h3>Inventaire des données utiles</h3><p>Référentiels, transactions sources et alertes conservées dans Appwrite TablesDB.</p></div></div>
       <div className="monitor-stat-grid">
         {[
           ["Marchés", stats?.markets, "Référentiel actif et historique"],

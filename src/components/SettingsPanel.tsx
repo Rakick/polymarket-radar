@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { browserClient } from "@/lib/supabase";
+import { browserClient } from "@/lib/appwrite-browser";
 export default function SettingsPanel() {
   const [connected, setConnected] = useState(false), [username, setUsername] = useState<string | null>(null);
   const [loading, setLoading] = useState(true), [creating, setCreating] = useState(false);

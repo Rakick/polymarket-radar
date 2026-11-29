@@ -1,67 +1,52 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminClient } from "@/lib/supabase";
 import { hasAuthenticatedUser } from "@/lib/api-auth";
+import { DATABASE_ID, Query, tablesDB, unwrapRow } from "@/lib/appwrite-server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
 const MODEL_VERSION = "informed-buy-v1";
 
+async function rows(tableId: string, queries: string[] = [], apiKey?: string) {
+  return tablesDB(apiKey).listRows({ databaseId: DATABASE_ID, tableId, queries });
+}
+
 export async function GET(request: NextRequest) {
-  if (!(await hasAuthenticatedUser(request))) {
-    return NextResponse.json({ error: "Session expirée. Reconnectez-vous." }, { status: 401 });
-  }
+  if (!(await hasAuthenticatedUser(request))) return NextResponse.json({ error: "Session expirée. Reconnectez-vous." }, { status: 401 });
   try {
-    const db = adminClient();
-    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const apiKey = request.headers.get("x-appwrite-key") || undefined;
+    const db = tablesDB(apiKey), since24h = new Date(Date.now() - 86400000).toISOString();
     const [markets, trades, wallets, alerts, scored, pending, recentScans, scans24h] = await Promise.all([
-      db.from("markets").select("id", { count: "exact", head: true }),
-      db.from("trades").select("trade_id", { count: "exact", head: true }),
-      db.from("wallets").select("address", { count: "exact", head: true }),
-      db.from("alerts").select("id", { count: "exact", head: true }).eq("model_version", MODEL_VERSION).gte("score", 50),
-      db.from("alerts").select("score,coverage").eq("model_version", MODEL_VERSION),
-      db.from("alerts").select("id", { count: "exact", head: true }).is("model_version", null),
-      db.from("scans").select("id,started_at,finished_at,status,markets_scanned,trades_fetched,trades_new,alerts_created,errors").order("started_at", { ascending: false }).limit(12),
-      db.from("scans").select("id", { count: "exact", head: true }).gte("started_at", since24h),
+      db.listRows({ databaseId: DATABASE_ID, tableId: "markets", queries: [Query.limit(1)] }),
+      db.listRows({ databaseId: DATABASE_ID, tableId: "trades", queries: [Query.limit(1)] }),
+      db.listRows({ databaseId: DATABASE_ID, tableId: "wallets", queries: [Query.limit(1)] }),
+      rows("alerts", [Query.equal("model_version", MODEL_VERSION), Query.greaterThanEqual("score", 50), Query.limit(1000)], apiKey),
+      rows("alerts", [Query.equal("model_version", MODEL_VERSION), Query.limit(1000)], apiKey),
+      rows("alerts", [Query.isNull("model_version"), Query.limit(1000)], apiKey),
+      rows("scans", [Query.orderDesc("started_at"), Query.limit(12)], apiKey),
+      rows("scans", [Query.greaterThanEqual("started_at", since24h), Query.limit(1)], apiKey),
     ]);
-    const failed = [markets, trades, wallets, alerts, scored, pending, recentScans, scans24h].find(result => result.error);
-    if (failed?.error) throw failed.error;
-
-    const rows = scored.data ?? [];
-    const average = (values: number[]) => values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0;
-    const scans = (recentScans.data ?? []).map(scan => ({
-      ...scan,
-      errors: Array.isArray(scan.errors) ? scan.errors : [],
-      errorCount: Array.isArray(scan.errors) ? scan.errors.length : 0,
-    }));
+    const average = (values: number[]) => values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : 0;
+    const scans = recentScans.rows.slice(0, 12).map((raw: any) => {
+      const scan: any = unwrapRow(raw);
+      let errors: any[] = [];
+      try { errors = JSON.parse(scan.errors_json || "[]"); } catch {}
+      return { ...scan, id: raw.$id, errors, errorCount: errors.length };
+    });
     const lastScan = scans[0] ?? null;
-    const lastScanAgeMinutes = lastScan?.started_at
-      ? Math.max(0, Math.round((Date.now() - Date.parse(lastScan.started_at)) / 60000))
-      : null;
-
+    const scoreRows = scored.rows.map(unwrapRow);
     return NextResponse.json({
       generatedAt: new Date().toISOString(),
       stats: {
-        markets: markets.count ?? 0,
-        trades: trades.count ?? 0,
-        wallets: wallets.count ?? 0,
-        alerts: alerts.count ?? 0,
-        pendingAlerts: pending.count ?? 0,
-        scoredAlerts: rows.length,
-        averageScore: average(rows.map(row => Number(row.score) || 0)),
-        averageCoverage: average(rows.map(row => Number(row.coverage) || 0)),
-        priorityAlerts: rows.filter(row => Number(row.score) >= 90).length,
-        scans24h: scans24h.count ?? 0,
+        markets: markets.total, trades: trades.total, wallets: wallets.total, alerts: alerts.total, pendingAlerts: pending.total,
+        scoredAlerts: scoreRows.length, averageScore: average(scoreRows.map((r: any) => Number(r.score) || 0)),
+        averageCoverage: average(scoreRows.map((r: any) => Number(r.coverage) || 0)),
+        priorityAlerts: scoreRows.filter((r: any) => Number(r.score) >= 90).length, scans24h: scans24h.total,
       },
-      lastScan,
-      lastScanAgeMinutes,
+      lastScan, lastScanAgeMinutes: lastScan?.started_at ? Math.max(0, Math.round((Date.now() - Date.parse(lastScan.started_at)) / 60000)) : null,
       recentScans: scans,
     });
   } catch (error) {
-    console.error("[api/monitoring] Failed to load unified scoring data", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Impossible de charger les statistiques de monitoring." },
-      { status: 500 },
-    );
+    console.error("[api/monitoring] Appwrite read failed", error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Impossible de charger le monitoring." }, { status: 500 });
   }
 }

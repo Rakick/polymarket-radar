@@ -1,6 +1,5 @@
-// The former local scan runner invoked the retired V1/V2 scoring pipeline.
-// Production scanning is now owned by the polymarket-hourly-scan Supabase Edge Function.
-console.error(
-  "Le scanner local historique est désactivé. Le scanner BUY unifié est exécuté par Supabase Edge Functions.",
-);
+// The production scanner is hosted as an Appwrite Function.
+// Run it from Appwrite Console → Functions → Polymarket Radar Scanner.
+// The Function is configured for a bounded 60-minute interval after validation.
+console.error("Le scanner de production est hébergé dans Appwrite Functions.");
 process.exit(1);

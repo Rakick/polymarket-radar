@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { browserClient } from "@/lib/supabase";
+import { browserClient } from "@/lib/appwrite-browser";
 
 type Factor = {
   code: string; label: string; weight: number; subscore: number | null;
@@ -129,7 +129,7 @@ export default function Dashboard() {
         <a className="nav-item" href="/statistics"><span>▥</span> Statistiques & méthode</a>
         <a className="nav-item" href="/settings"><span>⚙</span> Notifications</a>
         <div className="sidebar-bottom">
-          <div className="system-card"><span className="status-dot" /> <span><strong>Scanner actif</strong><small>Synchronisation automatique</small></span></div>
+          <div className="system-card"><span className="status-dot" /> <span><strong>Scanner actif</strong><small>Ingestion Appwrite planifiée</small></span></div>
           <button className="logout-button" onClick={() => browserClient().auth.signOut()}>↗ Déconnexion</button>
         </div>
       </aside>
