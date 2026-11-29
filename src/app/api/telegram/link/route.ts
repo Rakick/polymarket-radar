@@ -10,7 +10,7 @@ export async function GET(request:NextRequest) {
   if(!user) return NextResponse.json({error:"unauthorized"},{status:401});
   try {
     const row=await tablesDB(request.headers.get("x-appwrite-key") || undefined).getRow({databaseId:DATABASE_ID,tableId:"telegram_connections",rowId:user.$id});
-    return NextResponse.json({connected:!!row.enabled,username:row.telegram_username??null});
+    const data=row.data??row;\n    return NextResponse.json({connected:!!data.enabled,username:data.telegram_username??null});
   } catch { return NextResponse.json({connected:false,username:null}); }
 }
 export async function POST(request:NextRequest) {
