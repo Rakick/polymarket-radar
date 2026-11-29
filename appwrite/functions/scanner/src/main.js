@@ -84,7 +84,9 @@ async function upsertCandidate(trade,tradeId,marketId){
   let previous=null;
   try{previous=await db.getRow({databaseId,tableId:"informed_buy_candidate_queue",rowId});}catch{}
   const old=previous?JSON.parse(previous.candidate_json||"{}"):{};
-  const ids=[...new Set([...(old.trade_ids||[]),tradeId])];
+  const oldIds=old.trade_ids||[];
+  if(previous?.status==="done"&&oldIds.includes(tradeId))return;
+  const ids=[...new Set([...oldIds,tradeId])];
   const trades=[];
   for(const id of ids){try{trades.push(await db.getRow({databaseId,tableId:"trades",rowId:id}));}catch{}}
   if(trades.length!==ids.length)throw new Error("Candidate source trades incomplete: "+trades.length+"/"+ids.length);
