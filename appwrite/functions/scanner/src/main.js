@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID || process.env.APPWRITE_PROJECT_ID;
 const functionJwt = process.env.APPWRITE_FUNCTION_JWT;
-const apiKey = process.env.APPWRITE_FUNCTION_API_KEY || process.env.APPWRITE_API_KEY;
+const apiKey = process.env.APPWRITE_API_KEY || process.env.APPWRITE_FUNCTION_API_KEY;
 const databaseId = process.env.APPWRITE_DATABASE_ID || "polymarket_radar";
 const categoriesDefault = ["politics", "geopolitics", "tech", "economy"];
 const maxMarkets = Number(process.env.SCAN_MARKET_LIMIT || 12);
