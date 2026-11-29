@@ -1,8 +1,8 @@
 import { DEFAULT_SETTINGS, Settings } from "./types";
 import { DATABASE_ID, tablesDB } from "./appwrite-server";
-export async function getSettings(): Promise<Settings> {
+export async function getSettings(apiKey?: string): Promise<Settings> {
   try {
-    const row = await tablesDB().getRow({ databaseId: DATABASE_ID, tableId: "app_settings", rowId: "singleton" });
+    const row = await tablesDB(apiKey).getRow({ databaseId: DATABASE_ID, tableId: "app_settings", rowId: "singleton" });
     const stored = JSON.parse(String(row.data_json || "{}")) as Partial<Settings>;
     return { ...DEFAULT_SETTINGS, ...stored, weights: { ...DEFAULT_SETTINGS.weights, ...(stored.weights ?? {}) } };
   } catch { return { ...DEFAULT_SETTINGS }; }
