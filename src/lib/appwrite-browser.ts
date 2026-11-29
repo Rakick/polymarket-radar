@@ -30,7 +30,7 @@ export function browserClient() {
       try { await account.createEmailPasswordSession(email,password); return {error:null}; } catch(error) { return {error}; }
     },
     async signUp({email,password,options}:{email:string;password:string;options?:{data?:{name?:string}}}) {
-      try { await account.create(ID.unique(),email,password,options?.data?.name||email.split("@")[0]); await account.createEmailPasswordSession({email,password}); return {error:null}; }
+      try { await account.create(ID.unique(),email,password,options?.data?.name||email.split("@")[0]); await account.createEmailPasswordSession(email,password); return {error:null}; }
       catch(error) { return {error}; }
     },
     async signOut() { try { await account.deleteSession("current"); } finally { window.location.assign("/"); } },
