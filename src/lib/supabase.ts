@@ -1,5 +1,5 @@
 "use client";
-import { Account, Client } from "appwrite";
+import { Account, Client, ID } from "appwrite";
 
 const endpoint = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT!;
 const projectId = process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID!;
@@ -48,7 +48,7 @@ export function browserClient() {
           return { error };
         }
       },
-      async signOut() {
+      async signUp({ email, password, options }: { email: string; password: string; options?: { data?: { name?: string } } }) {\n        try {\n          await account.create({ userId: ID.unique(), email, password, name: options?.data?.name || email.split("@")[0] });\n          await account.createEmailPasswordSession({ email, password });\n          return { error: null };\n        } catch (error) { return { error }; }\n      },\n      async signOut() {
         try { await account.deleteSession({ sessionId: "current" }); } finally { window.location.assign("/"); }
       },
     },
