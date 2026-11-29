@@ -222,6 +222,21 @@ async function scoreCandidate(candidate,localTrades,cache){
   const scored=calculateInformedScore({totalUsd:effectiveTotalUsd,price,accountAgeDays,concentrationRatio,comparableAmounts,simultaneousOtherWallets,historicalSimultaneityCounts});
   return{...scored,confidence:scored.coverage>=90?"high":scored.coverage>=60?"medium":"low",historyComplete:{user:userHistory.complete,market:marketHistory.complete},historyErrors:[userHistory.error,marketHistory.error].filter(Boolean)};
 }
+async function backfillCandidates(settings,counts){
+  const checkpointId="candidate_backfill_v1";
+  if(await rowExists("checkpoints",checkpointId))return;
+  const result=await db.listRows({databaseId,tableId:"trades",queries:[
+    Query.equal("side","BUY"),Query.greaterThanEqual("usd_amount",Number(settings.min_usd??500)),
+    Query.orderDesc("traded_at"),Query.limit(1000)
+  ]});
+  for(const trade of result.rows){
+    if(Number(trade.price)>Number(settings.max_price??0.2))continue;
+    await upsertCandidate(trade,trade.trade_id,trade.market_id);
+    counts.candidatesEnqueued++;
+  }
+  await db.createRow({databaseId,tableId:"checkpoints",rowId:checkpointId,data:{value:1,updated_at:now()}});
+}
+
 async function processQueue(limit=1){
   const queued=await db.listRows({databaseId,tableId:"informed_buy_candidate_queue",queries:[Query.equal("status","pending"),Query.lessThanEqual("next_attempt_at",now()),Query.orderAsc("created_at"),Query.limit(limit)]});
   const cache={users:new Map(),markets:new Map()};
@@ -275,6 +290,7 @@ export default async ({req,res,log,error})=>{
       try{await ingestMarket(market);counts.marketsScanned++;await ingestTrades(market,settings,counts);}
       catch(e){errors.push("Market "+market.id+": "+(e?.message||String(e)));}
     }
+    await backfillCandidates(settings,counts);
     const scored=await processQueue(Number(process.env.SCAN_SCORE_QUEUE_LIMIT||1));
     counts.alertsCreated=scored.saved;
     await db.createRow({databaseId,tableId:"scans",rowId:scanId,data:{
