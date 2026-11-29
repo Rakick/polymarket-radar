@@ -1,4 +1,56 @@
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
-export function supabaseUrl(){return process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL||"";}
-export function browserClient():SupabaseClient{return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{auth:{persistSession:true}});}
-export function adminClient():SupabaseClient{const url=supabaseUrl(),key=process.env.SUPABASE_SERVICE_ROLE_KEY!;if(!url||!key)throw new Error("Variables SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY requises cote serveur.");return createClient(url,key,{auth:{persistSession:false}});}
+"use client";
+import { Account, Client } from "appwrite";
+
+const endpoint = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT!;
+const projectId = process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID!;
+
+function createAccount() {
+  return new Account(new Client().setEndpoint(endpoint).setProject(projectId));
+}
+
+// Transitional auth facade keeps existing UI call sites stable while Supabase
+// Auth is replaced by Appwrite Account sessions.
+export function browserClient() {
+  const account = createAccount();
+  return {
+    auth: {
+      async getSession() {
+        try {
+          await account.get();
+          const jwt = await account.createJWT();
+          return { data: { session: { access_token: jwt.jwt } }, error: null };
+        } catch {
+          return { data: { session: null }, error: null };
+        }
+      },
+      onAuthStateChange(callback: (event: string, session: unknown) => void) {
+        let active = true;
+        let previous: boolean | null = null;
+        const check = async () => {
+          try {
+            await account.get();
+            if (active && previous !== true) callback("SIGNED_IN", { user: true });
+            previous = true;
+          } catch {
+            if (active && previous !== false) callback("SIGNED_OUT", null);
+            previous = false;
+          }
+        };
+        void check();
+        const timer = window.setInterval(() => void check(), 1500);
+        return { data: { subscription: { unsubscribe: () => { active = false; window.clearInterval(timer); } } } };
+      },
+      async signInWithPassword({ email, password }: { email: string; password: string }) {
+        try {
+          await account.createEmailPasswordSession({ email, password });
+          return { error: null };
+        } catch (error) {
+          return { error };
+        }
+      },
+      async signOut() {
+        try { await account.deleteSession({ sessionId: "current" }); } finally { window.location.assign("/"); }
+      },
+    },
+  };
+}
