@@ -1,90 +1,82 @@
 # Appwrite Education migration
 
-This branch prepares the Appwrite Cloud migration target. It does not replace the current production deployment yet.
+This branch is an isolated migration target. It does not replace the current production deployment.
 
-## Target project
+## Appwrite target
 
-- Organization: GitHub Student Organization (Appwrite Education)
+- Organization: GitHub Student Organization (Education offer)
 - Project ID: `polymarket-radar-edu`
-- Region: `fra` (Frankfurt)
-- TablesDB database: `polymarket_radar`
+- Region: Frankfurt (`fra`)
 - Endpoint: `https://fra.cloud.appwrite.io/v1`
-- Education access expiry currently reported by Appwrite: 2027-05-29
+- TablesDB database: `polymarket_radar`
+- Site: `polymarket-radar-web` (created; no deployment yet)
+- Function: `polymarket-radar-scanner` (Node 22 deployment built successfully)
+- Education access currently reported until 2027-05-29
 
-## Provisioned TablesDB tables
+## TablesDB
 
-| Table | Purpose | Stable row ID |
-|---|---|---|
-| `markets` | Polymarket Gamma market metadata | market ID |
-| `wallets` | Wallet identity and first-seen metadata | lowercase wallet address |
-| `trades` | Normalized Polymarket trades | trade hash |
-| `alerts` | Unified informed-buy alerts and scoring metadata | generated ID; unique dedupe_key |
-| `scans` | Scanner execution history | generated ID |
-| `checkpoints` | Scanner cursors/checkpoints | checkpoint key |
-| `app_settings` | Application settings | `singleton` |
-| `informed_buy_candidate_queue` | Candidate queue for informed-buy scoring | generated ID; unique dedupe_key |
-| `telegram_connections` | Telegram account links | Appwrite user ID |
-| `telegram_link_codes` | One-time Telegram linking codes | code hash |
-| `telegram_notification_deliveries` | Telegram delivery attempts | generated ID; unique alert_id + chat_id |
+Eleven tables have been created: `markets`, `wallets`, `trades`, `alerts`, `scans`, `checkpoints`, `app_settings`, `informed_buy_candidate_queue`, `telegram_connections`, `telegram_link_codes`, and `telegram_notification_deliveries`.
 
-Indexes were created for market condition IDs, trade wallet/market/time lookups, alert deduplication and scoring, scanner history, candidate queue scheduling, and Telegram lookups.
+Indexes cover condition IDs, wallet addresses, trade IDs, trade lookups, alert deduplication/dashboard filters, scan history, candidate queue scheduling, and Telegram lookups. The singleton settings row was seeded with the application's defaults, including `min_usd=500`.
 
-## Initial settings
+The database is currently schema-only apart from this settings row. No Polymarket rows have been successfully ingested yet.
 
-The singleton settings row was seeded from the application defaults in `src/lib/types.ts`:
+## Code migrated on this branch
 
-- min_usd: 500
-- max_price: 0.2
-- max_price_inclusive: true
-- account_age_days: 7
-- group_window_minutes: 30
-- categories: politics, geopolitics, tech, economy
-- scan_overlap_seconds: 300
-- retention_months: 12
-- weights: adjusted_amount 30, wallet_anomaly 25, wallet_age 12, concentration 8, repetition 15, coordination 10
+- Replaced browser Supabase Auth calls with Appwrite Account sessions and JWTs.
+- Added first-account registration to the login screen.
+- Ported alerts, monitoring, export, settings, and Telegram link/webhook API routes to TablesDB.
+- Added the server-side Appwrite SDK wrapper.
+- Added a Node 22 scanner Function package and deployed it to Appwrite. It fetches Gamma markets, recent Data API trades, wallet metadata, and queues potential BUY candidates.
+- Added a GitHub Actions TypeScript/build validation workflow.
 
-This resolves the prior mismatch where the Edge Function had a different min_usd fallback (10000). The persisted settings row is now the intended source of truth.
+The scoring engine has **not** yet been ported into the scanner. The new function deliberately queues candidates rather than inventing alert scores. It must still be extended to fetch complete historical baselines and apply the existing `calculateInformedScore` logic before creating alerts.
 
-## Environment variables to configure on the server / Appwrite Site
+## Current deployment blockers
 
-```dotenv
-NEXT_PUBLIC_APPWRITE_ENDPOINT=https://fra.cloud.appwrite.io/v1
-NEXT_PUBLIC_APPWRITE_PROJECT_ID=polymarket-radar-edu
-APPWRITE_DATABASE_ID=polymarket_radar
-APPWRITE_API_KEY=<server-only key with users.read/users.write, tables.read/tables.write, rows.read/rows.write>
-CRON_SECRET=<long random secret>
-TELEGRAM_BOT_TOKEN=<optional>
-TELEGRAM_WEBHOOK_SECRET=<optional>
-```
+### 1. Server API key must be supplied
 
-Never expose `APPWRITE_API_KEY`, `CRON_SECRET`, or Telegram secrets via a `NEXT_PUBLIC_` variable. The Appwrite API key should be stored as a secret project variable after it is created/revealed in the Appwrite Console.
+The scanner execution failed because it has no server API key. A secret placeholder variable named `APPWRITE_API_KEY` exists on both the Function and Site.
 
-## Migration status
+In the Appwrite Console, create a new project API key with these scopes:
+- `databases.read`
+- `tables.read`
+- `rows.read`
+- `rows.write`
 
-### Completed
-- Created the Appwrite Education target project in Frankfurt.
-- Created the TablesDB database and 11 core/Telegram tables.
-- Created the initial indexes and singleton settings row.
-- Kept the existing Supabase and Vercel projects untouched.
+Copy the key when Appwrite shows it, then replace the secret value of `APPWRITE_API_KEY` in:
+- Functions → Polymarket Radar Scanner → Settings → Variables
+- Sites → Polymarket Radar Web → Settings → Variables
 
-### Not yet completed
-- The current Next.js app still imports Supabase; the client/server auth and all API routes must be ported to Appwrite.
-- The 56 KB Supabase Edge Function has not yet been ported to an Appwrite Function / Node runtime. It must use TablesDB row operations, bounded batches, idempotent upserts, and checkpoints.
-- No market/trade rows have been ingested yet. The historical Supabase contents are not being copied; the public Polymarket Gamma/Data APIs will be used to rebuild fresh data.
-- The Telegram API routes still need to be adapted to Appwrite Auth and TablesDB.
-- The Appwrite Site, scanner Function, environment secrets, build, and end-to-end checks remain to be deployed.
-- Important scheduling constraint: Appwrite reports Education interval minimum = 60 minutes and cron scheduling disabled. The former 30-second Supabase cadence cannot be reproduced natively. The proposed workaround is a GitHub Actions scheduled workflow (5-minute cadence) that invokes an on-demand Appwrite scanner Function; this must be validated before enabling production ingestion.
-- Confirm the Education organization is fully activated in the Appwrite Console before production deployment. Its account API currently reports organization status `draft`, despite returning the GitHub Student Pack plan metadata.
+Do not put the key in a `NEXT_PUBLIC_` variable or commit it to GitHub. The key created during the initial automated setup is intentionally not exposed in this repository.
 
-## Rebuild policy
+The Function interval is currently disabled (0) to prevent repeated failed executions. After setting the key, run one manual execution and verify that rows are created; then set the interval to 60 minutes.
 
-1. Fetch active markets from Polymarket Gamma API.
-2. Store market metadata by market ID / condition ID.
-3. Fetch recent trades from Polymarket Data API in bounded pages.
-4. Normalize and deduplicate trades by deterministic trade ID.
-5. Update wallet first-seen metadata.
-6. Re-run the current informed-buy scoring logic and persist alerts.
-7. Record scanner checkpoints and scan telemetry.
-8. Keep historical retention bounded; do not reproduce the former 30-second cron cadence by default.
+### 2. Connect GitHub to Appwrite Sites
 
-No Supabase or Vercel resources should be deleted or modified until the Appwrite deployment passes authentication, ingestion, dashboard, monitoring, export, and Telegram tests.
+The Education organization currently has no Appwrite VCS installation. In Appwrite Console, connect the GitHub App and authorize repository `Rakick/polymarket-radar`. Then configure the existing Site `polymarket-radar-web` to deploy branch `migration/appwrite-education`, root directory `/`, framework Next.js, adapter SSR, Node 22, install command `npm install`, and build command `npm run build`.
+
+Site variables already created:
+- `NEXT_PUBLIC_APPWRITE_ENDPOINT`
+- `NEXT_PUBLIC_APPWRITE_PROJECT_ID`
+- `APPWRITE_DATABASE_ID`
+- secret `APPWRITE_API_KEY` (replace placeholder)
+
+### 3. Confirm Education organization activation
+
+The organization API still reports status `draft`, even though the GitHub Student Pack plan metadata is present. Confirm in Appwrite Console that the Education organization and its project are fully active before production.
+
+## Scanner behavior and scheduling
+
+Appwrite Education interval scheduling is configured in minutes; this Function supports a 60-minute interval. The former Supabase 30-second cron is intentionally not reproduced. The current scanner fetches a bounded market batch and recent trades, deduplicates trades by deterministic IDs, stores wallet metadata, and adds BUY candidates to the queue. It does not yet create scored alerts or send Telegram notifications.
+
+## Data reconstruction policy
+
+1. Rebuild active market metadata from Polymarket Gamma API.
+2. Ingest recent public trades from Polymarket Data API in bounded batches.
+3. Deduplicate rows and persist wallet first-seen metadata.
+4. Fetch sufficient historical user/market data for the existing informed-buy scoring model.
+5. Apply `calculateInformedScore` and persist only fully evaluated alerts.
+6. Reconnect Telegram users after Appwrite registration.
+
+Historical Supabase data is not copied. Supabase and Vercel have not been modified. Do not delete or disable either old service until Appwrite authentication, ingestion, scoring, dashboard, monitoring, export, and Telegram have all passed end-to-end tests.
