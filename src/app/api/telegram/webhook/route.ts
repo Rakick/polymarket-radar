@@ -21,15 +21,15 @@ export async function POST(request:NextRequest){
   const db=tablesDB(request.headers.get("x-appwrite-key") || undefined), codeHash=digest(code);
   let link:any;
   try{link=await db.getRow({databaseId:DATABASE_ID,tableId:"telegram_link_codes",rowId:codeHash});}catch{}
-  if(!link||link.consumed_at||Date.parse(link.expires_at)<=Date.now()){
+  const linkData=link?.data??link;\n  if(!link||linkData.consumed_at||Date.parse(linkData.expires_at)<=Date.now()){
     await sendTelegram(chatId,"Lien de connexion invalide ou expiré. Retournez dans Polymarket Radar pour en générer un nouveau.");
     return NextResponse.json({ok:true});
   }
   const username=typeof message.from?.username==="string"?message.from.username:null;
   try{
-    const data={user_id:link.user_id,chat_id:chatId,telegram_username:username,enabled:true,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
-    try{await db.updateRow({databaseId:DATABASE_ID,tableId:"telegram_connections",rowId:link.user_id,data});}
-    catch{await db.createRow({databaseId:DATABASE_ID,tableId:"telegram_connections",rowId:link.user_id,data});}
+    const data={user_id:linkData.user_id,chat_id:chatId,telegram_username:username,enabled:true,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+    try{await db.updateRow({databaseId:DATABASE_ID,tableId:"telegram_connections",rowId:linkData.user_id,data});}
+    catch{await db.createRow({databaseId:DATABASE_ID,tableId:"telegram_connections",rowId:linkData.user_id,data});}
     await db.updateRow({databaseId:DATABASE_ID,tableId:"telegram_link_codes",rowId:codeHash,data:{consumed_at:new Date().toISOString()}});
     await sendTelegram(chatId,"✅ Polymarket Radar est connecté. Vous recevrez les notifications lorsque les critères de détection seront validés.");
     return NextResponse.json({ok:true});
