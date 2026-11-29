@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
       Query.equal("model_version", MODEL_VERSION), Query.greaterThanEqual("score", 50),
       Query.greaterThanEqual("total_usd", 1000), Query.orderDesc("score"), Query.orderDesc("first_trade_at"), Query.limit(500),
     ]});
-    const alerts = result.rows.map((row: any) => ({ ...row, factors: parse(row.factors_json), missing_data: parse(row.missing_data_json), trade_ids: parse(row.trade_ids_json), conditions: parse(row.conditions_json) }));
+    const alerts = result.rows.map((row: any) => ({ ...row, id: row.$id, factors: parse(row.factors_json), missing_data: parse(row.missing_data_json), trade_ids: parse(row.trade_ids_json), conditions: parse(row.conditions_json) }));
     const marketIds = [...new Set(alerts.map((a: any) => a.market_id).filter(Boolean))] as string[];
     const tradeIds = [...new Set(alerts.flatMap((a: any) => a.trade_ids))].slice(0, 10000) as string[];
     const [marketRows, tradeRows] = await Promise.all([
