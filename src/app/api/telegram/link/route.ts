@@ -9,7 +9,7 @@ export async function GET(request:NextRequest) {
   const user=await getAuthenticatedUser(request);
   if(!user) return NextResponse.json({error:"unauthorized"},{status:401});
   try {
-    const row=await tablesDB().getRow({databaseId:DATABASE_ID,tableId:"telegram_connections",rowId:user.$id});
+    const row=await tablesDB(request.headers.get("x-appwrite-key") || undefined).getRow({databaseId:DATABASE_ID,tableId:"telegram_connections",rowId:user.$id});
     return NextResponse.json({connected:!!row.enabled,username:row.telegram_username??null});
   } catch { return NextResponse.json({connected:false,username:null}); }
 }
@@ -18,7 +18,7 @@ export async function POST(request:NextRequest) {
   if(!user) return NextResponse.json({error:"unauthorized"},{status:401});
   const code=randomBytes(24).toString("base64url"), codeHash=digest(code);
   try {
-    await tablesDB().createRow({databaseId:DATABASE_ID,tableId:"telegram_link_codes",rowId:codeHash,data:{
+    await tablesDB(request.headers.get("x-appwrite-key") || undefined).createRow({databaseId:DATABASE_ID,tableId:"telegram_link_codes",rowId:codeHash,data:{
       user_id:user.$id,expires_at:new Date(Date.now()+10*60*1000).toISOString(),consumed_at:null,created_at:new Date().toISOString()
     }});
     return NextResponse.json({url:"https://t.me/"+botUsername+"?start="+code,expiresInMinutes:10});
