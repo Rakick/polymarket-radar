@@ -8,7 +8,7 @@ const parse = (value: unknown) => { try { const parsed = JSON.parse(String(value
 export async function GET(request: NextRequest) {
   if (!(await hasAuthenticatedUser(request))) return NextResponse.json({ error: "Session expirée. Reconnectez-vous." }, { status: 401 });
   try {
-    const db = tablesDB();
+    const db = tablesDB(request.headers.get("x-appwrite-key") || undefined);
     const result = await db.listRows({ databaseId: DATABASE_ID, tableId: "alerts", queries: [
       Query.equal("model_version", MODEL_VERSION), Query.greaterThanEqual("score", 50),
       Query.greaterThanEqual("total_usd", 1000), Query.orderDesc("score"), Query.orderDesc("first_trade_at"), Query.limit(500),
