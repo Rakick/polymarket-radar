@@ -7,7 +7,7 @@ const projectId = process.env.APPWRITE_SITE_PROJECT_ID || process.env.APPWRITE_P
 export function tablesDB(requestKey?: string) {
   const key = requestKey || process.env.APPWRITE_SITE_API_KEY || process.env.APPWRITE_API_KEY;
   if (!endpoint || !projectId || !key) {
-    throw new Error("Missing Appwrite Site ephemeral key (x-appwrite-key) or server key.");
+    throw new Error("Missing Appwrite Site server API key or configuration.");
   }
   const client = new Client().setEndpoint(endpoint).setProject(projectId).setKey(key);
   return new TablesDB(client);
@@ -22,7 +22,10 @@ export async function authenticatedUser(jwt: string) {
 }
 
 export { Query };
-export const DATABASE_ID = process.env.APPWRITE_DATABASE_ID || "polymarket_radar";\nexport const unwrapRow = (row: any) => row?.data ? { ...row.data, $id: row.$id, $createdAt: row.$createdAt, $updatedAt: row.$updatedAt } : row;
+export const DATABASE_ID = process.env.APPWRITE_DATABASE_ID || "polymarket_radar";
+export const unwrapRow = (row: any) => row?.data
+  ? { ...row.data, $id: row.$id, $createdAt: row.$createdAt, $updatedAt: row.$updatedAt }
+  : row;
 
 export async function listAllRows(tableId: string, queries: string[] = [], pageSize = 100, apiKey?: string) {
   const db = tablesDB(apiKey), rows: any[] = [];
