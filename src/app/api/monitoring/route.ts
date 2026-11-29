@@ -4,7 +4,7 @@ import { DATABASE_ID, Query, tablesDB } from "@/lib/appwrite-server";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 const MODEL_VERSION = "informed-buy-v1";
-async function rows(tableId:string, queries:string[] = []) { return tablesDB().listRows({databaseId:DATABASE_ID,tableId,queries:[...queries,Query.limit(1000)]}); }
+async function rows(tableId:string, queries:string[] = []) { return tablesDB().listRows({databaseId:DATABASE_ID,tableId,queries}); }
 export async function GET(request:NextRequest) {
   if (!(await hasAuthenticatedUser(request))) return NextResponse.json({error:"Session expirée. Reconnectez-vous."},{status:401});
   try {
@@ -13,11 +13,11 @@ export async function GET(request:NextRequest) {
       db.listRows({databaseId:DATABASE_ID,tableId:"markets",queries:[Query.limit(1)]}),
       db.listRows({databaseId:DATABASE_ID,tableId:"trades",queries:[Query.limit(1)]}),
       db.listRows({databaseId:DATABASE_ID,tableId:"wallets",queries:[Query.limit(1)]}),
-      rows("alerts",[Query.equal("model_version",MODEL_VERSION),Query.greaterThanEqual("score",50)]),
-      rows("alerts",[Query.equal("model_version",MODEL_VERSION)]),
-      rows("alerts",[Query.isNull("model_version")]),
+      rows("alerts",[Query.equal("model_version",MODEL_VERSION),Query.greaterThanEqual("score",50),Query.limit(1000)]),
+      rows("alerts",[Query.equal("model_version",MODEL_VERSION),Query.limit(1000)]),
+      rows("alerts",[Query.isNull("model_version"),Query.limit(1000)]),
       rows("scans",[Query.orderDesc("started_at"),Query.limit(12)]),
-      rows("scans",[Query.greaterThanEqual("started_at",since24h)]),
+      rows("scans",[Query.greaterThanEqual("started_at",since24h),Query.limit(1)]),
     ]);
     const average=(values:number[])=>values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):0;
     const scans=recentScans.rows.slice(0,12).map((scan:any)=>{let errors=[];try{errors=JSON.parse(scan.errors_json||"[]")}catch{}return {...scan,id:scan.$id,errors,errorCount:errors.length};});
