@@ -13,15 +13,15 @@ export async function GET(request: NextRequest) {
       Query.equal("model_version", MODEL_VERSION), Query.greaterThanEqual("score", 50),
       Query.greaterThanEqual("total_usd", 1000), Query.orderDesc("score"), Query.orderDesc("first_trade_at"), Query.limit(500),
     ]});
-    const alerts = result.rows.map((row: any) => ({ ...row, id: row.$id, factors: parse(row.factors_json), missing_data: parse(row.missing_data_json), trade_ids: parse(row.trade_ids_json), conditions: parse(row.conditions_json) }));
+    const alerts = result.rows.map((row: any) => { const data = row.data ?? row; return { ...data, id: row.$id, factors: parse(data.factors_json), missing_data: parse(data.missing_data_json), trade_ids: parse(data.trade_ids_json), conditions: parse(data.conditions_json) }; });
     const marketIds = [...new Set(alerts.map((a: any) => a.market_id).filter(Boolean))] as string[];
     const tradeIds = [...new Set(alerts.flatMap((a: any) => a.trade_ids))].slice(0, 10000) as string[];
     const [marketRows, tradeRows] = await Promise.all([
       Promise.all(marketIds.map(async id => { try { return await db.getRow({databaseId:DATABASE_ID,tableId:"markets",rowId:id}); } catch { return null; } })),
       Promise.all(tradeIds.map(async id => { try { return await db.getRow({databaseId:DATABASE_ID,tableId:"trades",rowId:id}); } catch { return null; } })),
     ]);
-    const markets = new Map(marketRows.filter(Boolean).map((m:any) => [m.$id, {...m, outcomes:parse(m.outcomes_json), outcome_prices:parse(m.outcome_prices_json)}]));
-    const trades = new Map(tradeRows.filter(Boolean).map((t:any) => [t.trade_id || t.$id, t]));
+    const markets = new Map(marketRows.filter(Boolean).map((m:any) => { const data=m.data??m; return [m.$id, {...data, outcomes:parse(data.outcomes_json), outcome_prices:parse(data.outcome_prices_json)}]; }));
+    const trades = new Map(tradeRows.filter(Boolean).map((t:any) => { const data=t.data??t; return [data.trade_id || t.$id, data]; }));
     const enriched = alerts.map((alert:any) => {
       const alertTrades = alert.trade_ids.map((id:string) => trades.get(id)).filter(Boolean);
       const market:any = markets.get(alert.market_id) ?? null;
