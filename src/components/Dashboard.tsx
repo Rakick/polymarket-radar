@@ -12,7 +12,7 @@ type Trade = {
   trade_id: string; transaction_hash: string; wallet: string; pseudonym: string | null;
   side: string; outcome: string | null; price: number; size: number; usd_amount: number; traded_at: string;
 };
-type Market = { question: string; url: string; category: string | null; liquidity: number | null; volume: number | null; end_date: string | null };
+type Market = { question: string; url: string; category: string | null; liquidity: number | null; volume: number | null; end_date: string | null; closed?: boolean | null };
 type Alert = {
   id: string; wallet: string; market_id: string; condition_id: string; alert_type: string;
   score: number; coverage: number; model_version: string | null; factors: Factor[];
@@ -84,7 +84,9 @@ export default function Dashboard() {
   const activeAlerts = useMemo(() => {
     const now = Date.now();
     return alerts.filter(alert => {
-      const endDate = alert.market?.end_date;
+      const market = alert.market;
+      if (market?.closed === true) return false;
+      const endDate = market?.end_date;
       if (!endDate) return true;
       const endTime = new Date(endDate).getTime();
       return !Number.isFinite(endTime) || endTime > now;
