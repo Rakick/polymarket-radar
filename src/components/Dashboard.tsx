@@ -12,7 +12,7 @@ type Trade = {
   trade_id: string; transaction_hash: string; wallet: string; pseudonym: string | null;
   side: string; outcome: string | null; price: number; size: number; usd_amount: number; traded_at: string;
 };
-type Market = { question: string; url: string; category: string | null; liquidity: number | null; volume: number | null; end_date: string | null };
+type Market = { question: string; url: string; category: string | null; liquidity: number | null; volume: number | null; end_date: string | null; closed?: boolean | null };
 type Alert = {
   id: string; wallet: string; market_id: string; condition_id: string; alert_type: string;
   score: number; coverage: number; model_version: string | null; factors: Factor[];
@@ -79,14 +79,28 @@ export default function Dashboard() {
     return () => window.clearInterval(timer);
   }, [loadAlerts]);
 
+  // Keep completed markets in the underlying alert history for statistics,
+  // but hide them from the active surveillance dashboard.
+  const activeAlerts = useMemo(() => {
+    const now = Date.now();
+    return alerts.filter(alert => {
+      const market = alert.market;
+      if (market?.closed === true) return false;
+      const endDate = market?.end_date;
+      if (!endDate) return true;
+      const endTime = new Date(endDate).getTime();
+      return !Number.isFinite(endTime) || endTime > now;
+    });
+  }, [alerts]);
+
   const visibleAlerts = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const filtered = alerts.filter(alert => !needle || [
+    const filtered = activeAlerts.filter(alert => !needle || [
       alert.wallet, alert.market?.question, alert.condition_id, alert.outcome,
       ...(alert.factors ?? []).map(factor => factor.label),
     ].some(value => String(value ?? "").toLowerCase().includes(needle)));
     return filtered.sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
-  }, [alerts, query]);
+  }, [activeAlerts, query]);
 
   const visibleGroups = useMemo(() => {
     const groups = new Map<string, Alert[]>();
@@ -114,9 +128,9 @@ export default function Dashboard() {
     });
   }, [visibleAlerts, sortMode]);
 
-  const uniqueWallets = new Set(alerts.map(alert => alert.wallet)).size;
-  const averageScore = alerts.length ? Math.round(alerts.reduce((sum, alert) => sum + alert.score, 0) / alerts.length) : 0;
-  const priorityAlerts = alerts.filter(alert => alert.score >= 90).length;
+  const uniqueWallets = new Set(activeAlerts.map(alert => alert.wallet)).size;
+  const averageScore = activeAlerts.length ? Math.round(activeAlerts.reduce((sum, alert) => sum + alert.score, 0) / activeAlerts.length) : 0;
+  const priorityAlerts = activeAlerts.filter(alert => alert.score >= 90).length;
   const moneyAmount = (value: number) => money(value);
   const scoreClass = (score: number) => score >= 90 ? "score score-v2 high" : score >= 70 ? "score score-v2 medium" : "score score-v2 low";
 
@@ -125,7 +139,7 @@ export default function Dashboard() {
       <aside className="sidebar">
         <a className="brand" href="/"><span className="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" strokeWidth="1.6" opacity=".55"/><circle cx="20" cy="20" r="9" fill="none" stroke="currentColor" strokeWidth="1.6" opacity=".8"/><path d="M20 20 32 8M20 20l-1 10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/><circle cx="20" cy="20" r="2.7" fill="currentColor"/></svg></span><span>POLYMARKET<span className="brand-muted">RADAR / INTELLIGENCE</span></span></a>
         <div className="sidebar-label">WORKSPACE</div>
-        <a className="nav-item active" href="/"><span>⌂</span> Surveillance active <b>{alerts.length}</b></a>
+        <a className="nav-item active" href="/"><span>⌂</span> Surveillance active <b>{activeAlerts.length}</b></a>
         <a className="nav-item" href="/statistics"><span>▥</span> Statistiques & méthode</a>
         <a className="nav-item" href="/settings"><span>⚙</span> Notifications</a>
         <div className="sidebar-bottom">
