@@ -1,0 +1,26 @@
+name: Appwrite migration build check
+on:
+  push:
+    branches:
+      - migration/appwrite-education
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Next.js build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          NEXT_PUBLIC_APPWRITE_PROJECT_ID: polymarket-radar-edu
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: polymarket-radar-edu
+          APPWRITE_DATABASE_ID: polymarket_radar

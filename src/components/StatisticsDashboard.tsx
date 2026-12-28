@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { browserClient } from "@/lib/supabase";
+import { browserClient } from "@/lib/appwrite-browser";
 import MonitoringPanel from "@/components/MonitoringPanel";
 
 type Factor = { code: string; label: string; weight: number; available: boolean; contribution: number; subscore: number | null; detail?: string };

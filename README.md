@@ -68,10 +68,10 @@ Le scanner travaille sur un univers de marchés configuré et traite les marché
 ## Stack technique
 
 - **Application :** Next.js 14, React 18 et TypeScript
-- **Base de données et authentification :** Supabase / PostgreSQL
+- **Base de données et authentification :** Appwrite TablesDB / Appwrite Auth
 - **Sources de données :** API publiques Polymarket (Gamma et Data API)
-- **Déploiement web :** Vercel
-- **Collecte planifiée :** Supabase Edge Function `polymarket-hourly-scan`
+- **Déploiement web :** Appwrite Sites (Next.js SSR)
+- **Collecte planifiée :** Appwrite Function `polymarket-radar-scanner`
 
 L'interface propose une expérience bilingue français / anglais et des thèmes clair / sombre.
 
@@ -82,7 +82,7 @@ L'interface propose une expérience bilingue français / anglais et des thèmes 
 ### Prérequis
 
 - Node.js et npm
-- Un projet Supabase
+- Un projet Appwrite Cloud
 - Des identifiants d'accès aux API publiques Polymarket (aucune clé Polymarket privée n'est requise pour la collecte publique)
 
 ### Installation
@@ -94,30 +94,26 @@ npm install
 cp .env.example .env.local
 ```
 
-Renseignez ensuite les variables d'environnement :
+Renseignez ensuite les variables d'environnement Appwrite :
 
 ```dotenv
-# Valeurs publiques Supabase utilisées par le navigateur
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
-
-# Secrets réservés au serveur — ne jamais les exposer au navigateur
-SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
-
-# Secret long et aléatoire utilisé pour protéger les déclenchements de scan
-CRON_SECRET=GENERATE_A_LONG_RANDOM_SECRET
+NEXT_PUBLIC_APPWRITE_ENDPOINT=https://fra.cloud.appwrite.io/v1
+NEXT_PUBLIC_APPWRITE_PROJECT_ID=polymarket-radar-edu
+APPWRITE_ENDPOINT=https://fra.cloud.appwrite.io/v1
+APPWRITE_PROJECT_ID=polymarket-radar-edu
+APPWRITE_DATABASE_ID=polymarket_radar
+APPWRITE_API_KEY=YOUR_SERVER_ONLY_APPWRITE_API_KEY
 ```
 
-Ne commitez jamais de véritables secrets. En particulier, `SUPABASE_SERVICE_ROLE_KEY` et `CRON_SECRET` ne doivent jamais être préfixés par `NEXT_PUBLIC_` ni être intégrés au code client.
+La clé `APPWRITE_API_KEY` est réservée au serveur. Ne la préfixez jamais par `NEXT_PUBLIC_` et ne la commitez jamais.
 
 ### Base de données et scanner
 
-1. Configurez le projet Supabase et appliquez les scripts SQL / migrations du dépôt dans l'ordre prévu.
-2. Vérifiez les politiques d'accès et les paramètres d'authentification Supabase avant d'exposer une instance.
-3. Déployez la fonction Edge `polymarket-hourly-scan` avec ses secrets serveur.
-4. Configurez le déclenchement planifié du scanner dans votre environnement d'exploitation. Ne rendez pas son endpoint public sans protection.
-5. Configurez les mêmes variables d'environnement dans votre environnement Next.js.
+1. Créez la base TablesDB `polymarket_radar` et les tables documentées dans `appwrite/README.md`.
+2. Configurez Appwrite Auth et les plateformes Web autorisées.
+3. Déployez la Function `polymarket-radar-scanner` depuis `appwrite/functions/scanner`.
+4. Configurez sa clé serveur comme variable secrète et activez une planification horaire après un scan manuel réussi.
+5. Déployez le site Next.js SSR sur Appwrite Sites.
 
 ### Lancer l'application
 
