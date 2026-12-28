@@ -289,7 +289,7 @@ Ces modes ne doivent être appelés que par un ordonnanceur ou un opérateur aut
 ### Mise en place
 
 1. Créez un bot avec [@BotFather](https://t.me/BotFather).
-2. Ajoutez `TELEGRAM_BOT_TOKEN côté serveur dans l'environnement Next.js et dans les secrets Supabase si la fonction Edge en a besoin.
+2. Ajoutez `TELEGRAM_BOT_TOKEN` côté serveur dans l'environnement Next.js et dans les secrets Supabase si la fonction Edge en a besoin.
 3. Définissez un secret webhook `TELEGRAM_WEBHOOK_SECRET`.
 4. Configurez le webhook Telegram vers l'URL de la route `/api/telegram/webhook`, en transmettant le secret dans l'en-tête Telegram prévu à cet effet.
 5. Connectez-vous à Polymarket Radar, ouvrez la page **Notifications**, puis cliquez sur **Connecter Telegram**.
